@@ -30,15 +30,23 @@ import qualified Data.Text.Lazy.Builder as B
 --
 escapeMarkupEntities :: Text     -- ^ Text to escape
                    -> Builder  -- ^ Resulting text builder
-escapeMarkupEntities = T.foldr escape mempty
+escapeMarkupEntities t = case T.break needsEscaping t of
+    (plain, rest) -> case T.uncons rest of
+        Nothing         -> B.fromText plain
+        Just (c, rest') -> B.fromText plain
+            `mappend` escape c
+            `mappend` escapeMarkupEntities rest'
   where
-    escape :: Char -> Builder -> Builder
-    escape '<'  b = B.fromText "&lt;"   `mappend` b
-    escape '>'  b = B.fromText "&gt;"   `mappend` b
-    escape '&'  b = B.fromText "&amp;"  `mappend` b
-    escape '"'  b = B.fromText "&quot;" `mappend` b
-    escape '\'' b = B.fromText "&#39;"  `mappend` b
-    escape x    b = B.singleton x       `mappend` b
+    needsEscaping :: Char -> Bool
+    needsEscaping c =
+        c == '<' || c == '>' || c == '&' || c == '"' || c == '\''
+
+    escape :: Char -> Builder
+    escape '<'  = B.fromText "&lt;"
+    escape '>'  = B.fromText "&gt;"
+    escape '&'  = B.fromText "&amp;"
+    escape '"'  = B.fromText "&quot;"
+    escape _    = B.fromText "&#39;"
 
 -- | Render a 'ChoiceString'. TODO: Optimization possibility, apply static
 -- argument transformation.
