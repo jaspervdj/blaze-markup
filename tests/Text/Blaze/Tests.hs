@@ -38,6 +38,7 @@ tests = [ testProperty "left identity Monoid law"  monoidLeftIdentity
         , testProperty "external </ sequence"      externalEndSequence
         , testProperty "well nested <>"            wellNestedBrackets
         , testProperty "unsafeByteString id"       unsafeByteStringId
+        , testProperty "Text renderer escaping"    textRendererEscaping
 
         , testCase     "conditional attributes"    conditionalAttributes
         , testCase     "contents 1"                contents1
@@ -109,6 +110,20 @@ isValidUtf8 = isValidUtf8' . LB.unpack . renderUsingUtf8
 unsafeByteStringId :: [Word8] -> Bool
 unsafeByteStringId ws =
     LB.pack ws == renderUsingUtf8 (unsafeByteString $ SB.pack ws)
+
+-- | The Text renderer escapes exactly like the String renderer, including
+-- for control characters (which the Utf8 renderer drops).
+--
+textRendererEscaping :: Property
+textRendererEscaping = forAll genEscapable $ \str ->
+    let html = p ! id (stringValue str) $ string str
+    in renderUsingText html == renderUsingString html
+  where
+    genEscapable = listOf $ frequency
+        [ (3, elements "<>&\"'")
+        , (1, elements "\NUL\ESC\DEL\t\n")
+        , (6, arbitrary `suchThat` \c -> c < '\xD800' || c > '\xDFFF')
+        ]
 
 -- | Check if the "</" sequence does not appear in @<script>@ or @<style>@ tags.
 --
